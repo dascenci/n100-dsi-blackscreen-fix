@@ -1,0 +1,12 @@
+[Unit]
+Description=Restore the P8 screen orientation when leaving tablet mode
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/python3 -I %h/.local/lib/p8/p8-volver-a-portatil.py
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=graphical-session.target

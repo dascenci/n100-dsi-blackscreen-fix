@@ -1,0 +1,9 @@
+[Unit]
+Description=Keep the P8 screen upright on the login screen (GDM)
+PartOf=org.gnome.Shell@gdm.service
+After=org.gnome.Shell@gdm.service
+
+[Service]
+ExecStart=/usr/bin/python3 -I /usr/local/lib/p8/p8-volver-a-portatil.py
+Restart=on-failure
+RestartSec=3
