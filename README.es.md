@@ -90,6 +90,8 @@ Ejecútalo antes de instalar, para que pueda leer la huella original del panel. 
 a mano un monitor externo o SSH y usa `bash install.sh --screen-only --untested-panel`. Cuenta el resultado, sea bueno
 o malo.
 
+Para adaptar el arreglo a otro panel o comprobar tus propios cambios, sigue la guía de [tests/](tests/README.es.md).
+
 ## ¿Funciona la aceleración gráfica?
 
 Este arreglo no la toca. Compruébala con `glxinfo -B` (paquete `mesa-utils`): el renderer debe ser

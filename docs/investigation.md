@@ -33,6 +33,8 @@ B also survived switching the display off and on, S3, and connecting HDMI. In de
 
 B removes all of these at once, so the test does not tell which one is responsible.
 
+In [tests/](../tests/README.md), A is `extra-reset`, B is `keep-alive` and C is `soft-reset`.
+
 ## What did not fix it
 
 - Kernel 7.3 without the modified VBT, although it stops forcing DSI blanking packets that this VBT does not ask for.

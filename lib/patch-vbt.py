@@ -1,19 +1,20 @@
 #!/usr/bin/python3
 """Patch this machine's own VBT so that i915 never blanks, sleeps, resets or powers off the DSI panel.
 
-Usage: patch-vbt.py INPUT OUTPUT [--untested-panel]
+Usage: patch-vbt.py INPUT OUTPUT [--untested-panel] [--variant=NAME]
        patch-vbt.py INPUT --fingerprint
 
 Only the sequences of panel 0 in BDB block 53 (MIPI sequence block, v3) are changed:
   DISPLAY_OFF, ASSERT_RESET, POWER_OFF -> emptied
   DEASSERT_RESET                       -> only its last step (reset line released), without the low pulse
 Everything else, including the panel init commands, is kept byte for byte.
+That is the "keep-alive" variant, the one that is installed. The others are only for tests/try-vbt.sh.
 """
 import hashlib
 import struct
 import sys
 
-DEASSERT_RESET, DISPLAY_OFF, ASSERT_RESET, POWER_OFF = 1, 4, 5, 11
+DEASSERT_RESET, INIT, DISPLAY_OFF, ASSERT_RESET, POWER_OFF = 1, 2, 4, 5, 11
 OP_GPIO = 3
 END = b"\0"
 # SHA-256 of the original panel 0 sequences -> where the fix was confirmed to work.
@@ -103,6 +104,34 @@ def keep_panel_alive(kind, sequence):
     return sequence
 
 
+def no_reset(kind, sequence):
+    """Like keep_panel_alive, but the panel still gets its display off and sleep commands."""
+    return sequence if kind == DISPLAY_OFF else keep_panel_alive(kind, sequence)
+
+
+def delay(ms):
+    return b"\x02\x04" + struct.pack("<I", ms * 1000)
+
+
+def extra_reset(kind, sequence):
+    """Reset the panel again, with the DSI lanes already active, right before the init commands."""
+    if kind != INIT:
+        return sequence
+    low, high = bytes([OP_GPIO, 3, 0, 0, 0]), bytes([OP_GPIO, 3, 0, 0, 1])
+    return delay(10) + low + delay(20) + high + delay(120) + sequence
+
+
+def soft_reset(kind, sequence):
+    """Send DCS soft reset (0x01) on page 0 before the init commands."""
+    if kind != INIT:
+        return sequence
+    return bytes([1, 6, 0, 0x15, 2, 0, 0xE0, 0, 1, 5, 0, 5, 1, 0, 1]) + delay(120) + sequence
+
+
+VARIANTS = {"keep-alive": keep_panel_alive, "no-reset": no_reset,
+            "extra-reset": extra_reset, "soft-reset": soft_reset}
+
+
 def rebuild(vbt, change):
     bdb, start, total, size, sequences, tail = read_panel(vbt)
     data = b"".join(bytes([k]) + struct.pack("<I", len(new)) + new
@@ -121,6 +150,10 @@ def rebuild(vbt, change):
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     flags = {a for a in sys.argv[1:] if a.startswith("--")}
+    variant = next((f[10:] for f in flags if f.startswith("--variant=")), "keep-alive")
+    flags = {f for f in flags if not f.startswith("--variant=")}
+    if variant not in VARIANTS:
+        sys.exit(f"patch-vbt: unknown variant {variant}; use one of: {', '.join(VARIANTS)}")
     if len(args) != (1 if "--fingerprint" in flags else 2) or flags - {"--fingerprint", "--untested-panel"}:
         sys.exit(__doc__)
     with open(args[0], "rb") as f:
@@ -136,7 +169,7 @@ def main():
         need(not missing, f"expected sequences are missing: {sorted(missing)}")
         need(fp in KNOWN_PANELS or "--untested-panel" in flags,
              f"this panel has not been tested (fingerprint {fp})")
-        patched = rebuild(vbt, keep_panel_alive)
+        patched = rebuild(vbt, VARIANTS[variant])
         need(patched != vbt, "nothing to change: is this VBT already patched?")
     except Unsupported as e:
         sys.exit(f"patch-vbt: {e}")

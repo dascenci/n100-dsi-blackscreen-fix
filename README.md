@@ -86,6 +86,8 @@ sudo bash diagnose.sh
 Run it before installing, so it can read the original panel fingerprint. If you want to try anyway, have an external
 monitor or SSH ready and use `bash install.sh --screen-only --untested-panel`. Please report the result, good or bad.
 
+To adapt the fix to another panel or check your own changes, follow the guide in [tests/](tests/README.md).
+
 ## Is graphics acceleration working?
 
 This fix does not touch it. Check it with `glxinfo -B` (package `mesa-utils`): the renderer should be
